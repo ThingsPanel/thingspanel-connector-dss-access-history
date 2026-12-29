@@ -5,11 +5,11 @@ apiVersion: device-connector/v1alpha1
 kind: DeviceConnectorManifest
 metadata:
   name: dss-access-history
-  displayName: "大华门禁历史（社区实验）"
+  displayName: "DSS门禁历史与按需查询"
   connectorKey: dss-access-history
-  version: "0.1.0-experimental"
+  version: "1.1.0"
 spec:
-  image: local/dss-access-history:0.1.0-experimental
+  image: ghcr.io/thingspanel/thingspanel-connector-dss-access-history:1.1.0
   httpPort: 9001
   healthCheckPath: /health
   mqttTopicPrefix: "plugin/dss-access-history/"

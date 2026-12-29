@@ -1,4 +1,4 @@
-# 大华 DSS 门禁历史只读连接器
+# 大华 DSS 门禁历史与按需查询连接器
 
 通过 HTTPS 查询 DSS 门禁历史记录，按已知门点 ID 筛选，并经 ThingsPanel 托管绑定和 MQTT 上报脱敏事件。适用于验证门禁历史数据接入，当前为**社区接口参考的实验版本**，尚未验证真实 DSS build，不代表大华官方认证或全系列兼容。
 
@@ -7,7 +7,7 @@
 | 能力 | 当前支持 | 边界 |
 |---|---|---|
 | HTTPS 登录 | 两阶段挑战登录，HTTP401最多重新登录并重试一次 | clientType固定WINPC_V2；会话上限、登出和续期需按实际版本确认 |
-| 历史记录 | 指定起始时间，分页查询后按channelId筛选 | pageData/id/alarmTime/channelId及Unix秒语义来自社区实现 |
+| 历史记录 | 指定起始时间，分页查询后按channelId筛选；可选MQTT按需查询 | pageData/id/alarmTime/channelId及Unix秒语义来自社区实现 |
 | 配置发现 | 返回用户填写的单个门点配置 | 不调用厂商资源目录，不证明该门点存在 |
 | 补采与去重 | 固定窗口、重叠查询、持久水位、HMAC事件键 | 有限补查窗口；不是跨MQTT和文件的事务 |
 | ThingsPanel接入 | SDK v1.1.0表单、托管绑定回读、设备凭据MQTT QoS1上报 | 正式平台安装、Agent持久卷与厂商许可需单独核验 |
@@ -39,6 +39,7 @@ docker build -t local/dss-access-history:0.1.0-experimental .
 | DSS_PRIVACY_KEY | 至少32字节的随机保密值，保持稳定并安全备份 |
 | DSS_CA_FILE | 可选PEM CA文件，追加至系统信任池；无效文件使请求失败 |
 | DSS_POLL_INTERVAL | 默认30s，最小1s；实际频率应符合厂商配额 |
+| DSS_COMMANDS_ENABLED | 设为true才启动MQTT查询监听；默认关闭 |
 
 健康接口只证明SDK进程存活，不证明上游或采集正常。不要在命令行、日志或公开清单中填写真实密码、运行token或隐私密钥。
 
@@ -95,19 +96,38 @@ MQTT确认与文件写入之间存在崩溃窗口，可能重发，消费者应�
 - `/health`正常但无遥测不表示采集正常。日志出现`history cycle incomplete; cursor retained`时，该轮未完成；日志故意不含上游原文，排查应在受控环境对照脱敏样本。
 - 启动失败时检查服务标识、实例、平台/MQTT配置、可写状态目录和至少32字节隐私密钥。重启后重复应先核对密钥/配置是否改变，或是否在发布确认与状态落盘之间中断。
 
-## 测试
+## 开发检查
 
 ```sh
-GOMAXPROCS=2 go test -race -count=1 ./...
-GOMAXPROCS=2 go vet ./...
+go test ./...
 ```
-
-
-
-## 绑定变更通知
-
-支持 SDK 通知入口 `/api/v1/plugin/notification`、兼容入口 `/api/v1/notify/event` 及断开入口 `/api/v1/device/disconnect`。这些入口仅唤醒托管绑定回读，不以通知正文中的身份或配置建立绑定；不提供旧版设备新增、删除、配置变更路由或下行控制。
 
 ## 许可证
 
 独立新增代码采用[MIT](LICENSE)，未复制厂商SDK、受限文档或社区JS。SDK v1.1.0保留Apache-2.0补授权，Paho v1.5.0保留EPL-2.0 OR BSD-3-Clause，WebSocket v1.5.3及Go扩展包各保留原声明；详见[第三方来源](THIRD_PARTY.md)与`licenses/`。MIT不覆盖或重授权第三方代码、厂商软件、商标或API使用权。
+
+SDK通知兼容：接收`/api/v1/plugin/notification`与`/api/v1/notify/event`，以及SDK断开通知`/api/v1/device/disconnect`。这些入口只唤醒托管绑定回读，不以通知正文中的token或配置建立绑定；不提供旧版设备新增/删除/配置变更HTTP路由或下行控制。测试覆盖两种通知格式、实际唤醒、合并重复通知、断开请求及非法JSON拒绝。
+
+
+## MQTT按需历史查询
+
+此功能增加`history.query`命令与查询汇总遥测，保留原定时历史事件上报。设置DSS_COMMANDS_ENABLED=true，并在接入点显式设置allow_history_query=true，才能查询该接入点下已绑定设备。查询桥只使用权威绑定返回的设备凭据，不需要TP_MQTT_USER/TP_MQTT_PASS。每个绑定按真实平台device_number订阅自己的命令主题，保持独立长连接；查询结果及ACK复用该连接，不为每次命令建立短连接。绑定/配置/凭据变化时关闭旧连接，重新授权新连接。平台需允许相应设备订阅及回执ACL。默认不开启命令监听或查询授权；所有门控写入方法始终拒绝，不把查询授权当成开门授权。
+
+发布到`plugin/dss-access-history/devices/command/<平台device_number>/<message_id>`：
+
+```json
+{"method":"history.query","params":{"start_unix":1700000000,"end_unix":1700000300}}
+```
+
+示例时间需替换成源系统确实保留的范围，起始不得早于接入配置start_unix，跨度最多一小时，结束不得晚于当前时间减5秒。只接受这两个整数参数；拒绝任意URL、门点覆盖和额外字段。不接受retained命令，队列超限或连接失败可能无回执，应按超时失败处理。
+
+每条命令先回读权威绑定与显式权限，再独立查询上游最多100页、每页100条。结果按绑定门点过滤并按源ID去重，不改变定时采集水位；发布前再次确认绑定与凭据未变。结果遥测新增dss_history_query_count（匹配且去重的记录数）与dss_history_query_latest_at（最新源Unix秒，无记录为0），并保留dss_access_profile。原始记录身份与人员数据不进入结果。
+
+结果遥测获MQTT QoS1确认后才向`devices/command/response/<message_id>`发送`{"result":0,"message":"success","ts":...}`；失败result=1。不明响应、页数超限、解绑、权限关闭、凭据变化或遥测未确认都不返回成功。result=0表示授权查询完成和broker已确认汇总，不表示硬件动作、平台入库或真实DSS兼容验证。
+
+每个绑定订阅会话内缓存最多10000个message_id：相同ID和请求重发原回执，不重复查询或发遥测；相同ID不同请求拒绝，容量满拒绝新增。缓存不跨重启、解绑重绑或配置/凭据轮换持久化，因此这些情况下可能重新查询；这里没有可重放的物理写操作。HTTP OnCommand没有开放。
+
+门控、门状态和资源目录仍缺可信可用的目标build协议资料，不以受限第三方副本或模拟接口代替厂商证据。
+
+命令绑定管理每秒回读一次；解绑或托管读取失败会取消旧订阅，未绑定/外部设备的主题没有监听者，因此通常表现为ACK超时而不是显式失败包。超时不代表成功。正在执行的查询仍会在独立读取前与结果发布前核对权威绑定；权限关闭时返回失败，不查询上游。多实例处理同一设备需要平台另外限制，不支持跨实例共享消息去重。
+

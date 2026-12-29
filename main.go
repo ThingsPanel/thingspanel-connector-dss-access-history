@@ -27,6 +27,7 @@ func (h *handler) FormConfig(context.Context) (sdk.FormConfig, error) {
 		}
 		properties[k] = f
 	}
+	properties["allow_history_query"] = map[string]any{"type": "boolean", "title": "授权绑定设备按需历史查询", "default": false}
 	return sdk.FormConfig{Schema: map[string]any{"type": "object", "title": "DSS门禁历史（社区实验，手填已知门ID）", "properties": properties, "required": []string{"base_url", "username", "password", "dss_build", "channel_id", "start_unix"}}}, nil
 }
 func (h *handler) FormConfigFor(ctx context.Context, r sdk.FormConfigRequest) (sdk.FormConfig, error) {
@@ -213,6 +214,7 @@ func main() {
 	s := sdk.NewServer(info, h)
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	go runQueryBridge(ctx, info, s.Platform())
 	go func() {
 		memory := &memoryStore{}
 		interval := 30 * time.Second

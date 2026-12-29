@@ -1,0 +1,31 @@
+# Local experimental installation draft; image is NOT published.
+# Requires an exclusive persistent volume owned by UID 10001 at DSS_STATE_DIR.
+# Current Agent volume support is unverified: this manifest alone is insufficient.
+apiVersion: device-connector/v1alpha1
+kind: DeviceConnectorManifest
+metadata:
+  name: dss-access-history
+  displayName: "大华门禁历史（社区实验）"
+  connectorKey: dss-access-history
+  version: "0.1.0-experimental"
+spec:
+  image: local/dss-access-history:0.1.0-experimental
+  httpPort: 9001
+  healthCheckPath: /health
+  mqttTopicPrefix: "plugin/dss-access-history/"
+  deviceTypeSupport: direct
+  httpCallbacksEnabled: true
+  additionalInfo:
+    integration_kind: service_access
+    acceptance: local-fixture-only
+  envVars:
+    CONNECTOR_LISTEN_ADDR: ":9001"
+    DSS_STATE_DIR: "/var/lib/dss-access-history"
+    DSS_POLL_INTERVAL: "30s"
+  resources:
+    cpuRequest: "100m"
+    memoryRequest: "64Mi"
+    cpuLimit: "500m"
+    memoryLimit: "256Mi"
+# Inject managed runtime identity, MQTT config and DSS_PRIVACY_KEY via secret.
+# Do not put any real token, password or privacy key in this file.

@@ -27,6 +27,8 @@ func (h *handler) FormConfig(context.Context) (sdk.FormConfig, error) {
 		}
 		properties[k] = f
 	}
+	properties["dss_product"] = map[string]any{"type": "string", "title": "实际DSS产品全名（不表示已验证）"}
+	properties["api_profile"] = map[string]any{"type": "string", "enum": []string{"community-history-v1"}, "default": "community-history-v1", "title": "实验接口配置，不是产品版本认证"}
 	properties["allow_history_query"] = map[string]any{"type": "boolean", "title": "授权绑定设备按需历史查询", "default": false}
 	return sdk.FormConfig{Schema: map[string]any{"type": "object", "title": "DSS门禁历史（社区实验，手填已知门ID）", "properties": properties, "required": []string{"base_url", "username", "password", "dss_build", "channel_id", "start_unix"}}}, nil
 }

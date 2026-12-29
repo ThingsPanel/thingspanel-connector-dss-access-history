@@ -22,10 +22,10 @@
 ```sh
 go build -o dss-access-history .
 # 可选本地打包，镜像名称为自定义本地标签
-docker build -t local/dss-access-history:0.1.0-experimental .
+docker build -t local/dss-access-history:1.1.1 .
 ```
 
-`device-connector.yaml` 为安装草案，HTTP端口9001、健康检查`/health`、connectorKey为`dss-access-history`。1.1.0 双架构镜像已发布，固定地址为 `ghcr.io/thingspanel/thingspanel-connector-dss-access-history@sha256:6d427e2319bbdf518496259648e1230fd87c8b70d69b507eff27738ce257df53`。该版本未在资源中心通过审核，未确认适配的厂商构建版本。安装清单为配置示例。部署方选择专属持久卷，或在无可写卷的环境显式设置 `DSS_STATE_DIR=:memory:`，并单独注入托管运行身份、MQTT地址及隐私密钥。容器运行用户为UID10001，状态目录应由该用户拥有，权限0700；推荐只读根文件系统和独立可写状态卷。
+`device-connector.yaml` 为安装草案，HTTP端口9001、健康检查`/health`、connectorKey为`dss-access-history`。1.1.1清单为无可写卷Agent显式选择:memory:（重启可重发），Dockerfile默认目录模式用于有专属卷的手动部署。清单当前使用本地打包标签，不能当作正式拉取地址或发布回执；打包方应填入实际仓库地址与镜像digest，并核对签名安装条目。本次源码返工没有执行镜像发布，也没有可引用的registry发布/拉取回执；不据此断言其他发布流程是否已发布。部署方选择专属持久卷，或在无可写卷的环境显式设置 `DSS_STATE_DIR=:memory:`，并单独注入托管运行身份、MQTT地址及隐私密钥。容器运行用户为UID10001，状态目录应由该用户拥有，权限0700；推荐只读根文件系统和独立可写状态卷。
 
 | 环境变量 | 用途 |
 |---|---|
@@ -52,13 +52,15 @@ docker build -t local/dss-access-history:0.1.0-experimental .
   "base_url": "https://dss.example.com:443",
   "username": "<只读账号>",
   "password": "<通过受控表单填写>",
-  "dss_build": "<准确产品及完整build>",
+  "dss_product": "<实际产品全名>",
+  "dss_build": "<准确完整build>",
+  "api_profile": "community-history-v1",
   "channel_id": "<已确认的门点ID>",
   "start_unix": "<开始补采的正整数Unix秒>"
 }
 ```
 
-base_url只接受HTTPS origin，不接受URL内嵌凭据、路径、查询或片段。填写dss_build用于记录与隔离配置，不表示该版本已经验证。必须事先确认门禁模块、API许可和只读账号权限，并取得对应版本的响应样本。
+base_url只接受HTTPS origin，不接受URL内嵌凭据、路径、查询或片段。dss_product、dss_build用于记录与隔离配置，不表示该版本已经验证。api_profile仅接受community-history-v1；旧配置缺省该字段时仍采用同一实验profile，保证原采集配置兼容。没有已验证的DSS产品/build清单，不能据任意填入的版本文字推断兼容。必须事先确认门禁模块、API许可和只读账号权限，并取得对应版本的响应样本。
 
 只调用登录和`POST /obms/api/v1.1/acs/access/record/fetch/page`。认证和字段依据为[社区实现固定版本](https://github.com/mwandotheboss/Dahua-DSS-Integration/tree/be43e50654dcd9e86c84704c93d9ceda66539155)。[大华官方集成说明](https://www.dahuatech.com/products/software/on-premise-software/ecosystem/integration-with-dss)列有门禁历史能力及API文档/开发授权流程；社区开源许可不替代厂商API或软件授权。
 
@@ -96,10 +98,11 @@ MQTT确认与文件写入之间存在崩溃窗口，可能重发，消费者应�
 - `/health`正常但无遥测不表示采集正常。日志出现`history cycle incomplete; cursor retained`时，该轮未完成；日志故意不含上游原文，排查应在受控环境对照脱敏样本。
 - 启动失败时检查服务标识、实例、平台/MQTT配置、可写状态目录和至少32字节隐私密钥。重启后重复应先核对密钥/配置是否改变，或是否在发布确认与状态落盘之间中断。
 
-## 开发检查
+## 运行检查
 
 ```sh
-go test ./...
+go test -race ./...
+go vet ./...
 ```
 
 ## 许可证
@@ -127,7 +130,15 @@ SDK通知兼容：接收`/api/v1/plugin/notification`与`/api/v1/notify/event`�
 
 每个绑定订阅会话内缓存最多10000个message_id：相同ID和请求重发原回执，不重复查询或发遥测；相同ID不同请求拒绝，容量满拒绝新增。缓存不跨重启、解绑重绑或配置/凭据轮换持久化，因此这些情况下可能重新查询；这里没有可重放的物理写操作。HTTP OnCommand没有开放。
 
-门控、门状态和资源目录仍缺可信可用的目标build协议资料，不以受限第三方副本或模拟接口代替厂商证据。
+本分支的门禁历史查询限于社区协议配置，产品与版本证据见下文。
 
 命令绑定管理每秒回读一次；解绑或托管读取失败会取消旧订阅，未绑定/外部设备的主题没有监听者，因此通常表现为ACK超时而不是显式失败包。超时不代表成功。正在执行的查询仍会在独立读取前与结果发布前核对权威绑定；权限关闭时返回失败，不查询上游。多实例处理同一设备需要平台另外限制，不支持跨实例共享消息去重。
 
+
+## 1.1.1 适配证据状态
+
+1.1.1为源码返工和打包目标，不是DSS版本号。当前[证据状态](evidence/status-1.1.1.json)中的已验证产品/build为空：仅有社区实现依据及合成模拟测试，没有能公开引用的对应厂商build接口包或脱敏真实响应。因此本版本仍不可宣称已满足指定DSS版本兼容审核；不能将测试模拟器中的产品/build文字当作厂商证明。
+
+登录成功要求HTTP200和非空token；若含code，则必须为整数1000。历史响应code必须1000、pageData必须存在，每条alarmTime必须能按整数Unix秒落在请求窗口内，否则拒绝推进/成功回执，不自动猜测或换算毫秒。401最多重登一次，持续401或403终止本次操作；这属于失效后重新认证，不是经过厂商确认的主动会话续期。当前未实现未经证实的TTL解释、keepalive或续期端点。分页和门点过滤仍遵循公开社区profile，真实分页完整性、会话时长与时间语义需授权样本核实。
+
+部署和重投前，应取得产品全名/完整build、对应API文档版本或脱敏真实认证与至少两页历史响应，以及真实镜像地址/digest/发布回执。权限限门禁历史只读，allow_history_query与DSS_COMMANDS_ENABLED须分别显式开启；两种状态模式及设备MQTT权限说明保持不变。

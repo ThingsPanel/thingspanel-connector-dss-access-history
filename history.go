@@ -29,12 +29,19 @@ const authPath = "/brms/api/v1.0/accounts/authorize"
 
 type config struct {
 	Base, User, Password, Channel, Build string
+	Product, Profile                     string
 	Start                                int64
 }
 
 func str(m map[string]any, k string) string { v, _ := m[k].(string); return strings.TrimSpace(v) }
 func configuration(m map[string]any) (config, error) {
-	c := config{Base: strings.TrimRight(str(m, "base_url"), "/"), User: str(m, "username"), Password: str(m, "password"), Channel: str(m, "channel_id"), Build: str(m, "dss_build")}
+	c := config{Product: str(m, "dss_product"), Profile: str(m, "api_profile"), Base: strings.TrimRight(str(m, "base_url"), "/"), User: str(m, "username"), Password: str(m, "password"), Channel: str(m, "channel_id"), Build: str(m, "dss_build")}
+	if c.Profile == "" {
+		c.Profile = "community-history-v1"
+	}
+	if c.Profile != "community-history-v1" {
+		return c, errors.New("unsupported DSS API profile")
+	}
 	u, e := url.Parse(c.Base)
 	if e != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
 		return c, errors.New("HTTPS origin required")
@@ -115,6 +122,12 @@ func (c *client) login(ctx context.Context) error {
 	if e != nil {
 		return e
 	}
+	if code, exists := m["code"]; exists {
+		var n int
+		if json.Unmarshal(code, &n) != nil || n != 1000 {
+			return errors.New("DSS login business response rejected")
+		}
+	}
 	if status != 200 || text(m, "token") == "" {
 		return errors.New("DSS login denied")
 	}
@@ -129,6 +142,9 @@ type record struct {
 }
 
 func (c *client) page(ctx context.Context, start, end int64, page, size int) ([]record, error) {
+	if start <= 0 || end < start || page < 1 || page > 1000 || size < 1 || size > 1000 {
+		return nil, errors.New("invalid DSS Unix-second window or pagination")
+	}
 	if c.token == "" {
 		if e := c.login(ctx); e != nil {
 			return nil, e
@@ -160,6 +176,12 @@ func (c *client) page(ctx context.Context, start, end int64, page, size int) ([]
 	}
 	if json.Unmarshal(m["data"], &data) != nil || data.Rows == nil {
 		return nil, errors.New("DSS pageData missing")
+	}
+	for _, row := range data.Rows {
+		at, err := row.At.Int64()
+		if err != nil || at < start || at > end {
+			return nil, errors.New("DSS alarmTime outside requested Unix-second window; profile mismatch")
+		}
 	}
 	return data.Rows, nil
 }

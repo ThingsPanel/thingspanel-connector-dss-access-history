@@ -1,0 +1,29 @@
+{
+  "target_version": "1.1.1",
+  "status": "BLOCKED_MANUFACTURER_EVIDENCE",
+  "implemented_profile": "community-history-v1",
+  "verified_dss_products_and_builds": [],
+  "source_community_commit": "be43e50654dcd9e86c84704c93d9ceda66539155",
+  "manufacturer_api_guide": null,
+  "redacted_real_responses": [],
+  "registry_publication_receipt": null,
+  "verified_in_synthetic_tests": [
+    "two-stage-login",
+    "login-business-failure-rejection",
+    "401-single-relogin",
+    "persistent-401-bounded",
+    "403-no-relogin",
+    "channel-filtering",
+    "fixed-window-pagination",
+    "unix-second-window-validation",
+    "MQTT-query-and-ACK"
+  ],
+  "blocked_items": [
+    "exact DSS product/build with authorized API guide or redacted actual responses",
+    "real alarmTime unit and source time meaning",
+    "real pagination consistency and retention",
+    "real session lifetime/renewal/keepalive semantics",
+    "packager actual image reference/digest and registry receipt"
+  ],
+  "notes": "Synthetic responses are not manufacturer evidence. Product/build labels are operator input, not compatibility claims."
+}

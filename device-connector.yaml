@@ -1,15 +1,15 @@
-# Local experimental installation draft; the published 1.1.0 image is not an approved marketplace version.
-# Requires an exclusive persistent volume owned by UID 10001 at DSS_STATE_DIR.
-# Current Agent volume support is unverified: this manifest alone is insufficient.
+# Packaging candidate 1.1.1; local tag is not a registry publication receipt.
+# Choose a dedicated persistent volume OR explicitly set DSS_STATE_DIR=:memory:.
+# For an Agent with no writable volume, use explicit :memory: (restart replay).
 apiVersion: device-connector/v1alpha1
 kind: DeviceConnectorManifest
 metadata:
   name: dss-access-history
-  displayName: "DSS门禁历史与按需查询"
+  displayName: "大华门禁历史（社区实验）"
   connectorKey: dss-access-history
-  version: "1.1.0"
+  version: "1.1.1"
 spec:
-  image: ghcr.io/thingspanel/thingspanel-connector-dss-access-history:1.1.0
+  image: local/dss-access-history:1.1.1
   httpPort: 9001
   healthCheckPath: /health
   mqttTopicPrefix: "plugin/dss-access-history/"
@@ -20,7 +20,7 @@ spec:
     acceptance: local-fixture-only
   envVars:
     CONNECTOR_LISTEN_ADDR: ":9001"
-    DSS_STATE_DIR: "/var/lib/dss-access-history"
+    DSS_STATE_DIR: ":memory:"
     DSS_POLL_INTERVAL: "30s"
   resources:
     cpuRequest: "100m"

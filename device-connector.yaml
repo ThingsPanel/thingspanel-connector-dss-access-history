@@ -1,4 +1,4 @@
-# Local experimental installation draft; image is NOT published.
+# Local experimental installation draft; the published 1.1.0 image is not an approved marketplace version.
 # Requires an exclusive persistent volume owned by UID 10001 at DSS_STATE_DIR.
 # Current Agent volume support is unverified: this manifest alone is insufficient.
 apiVersion: device-connector/v1alpha1

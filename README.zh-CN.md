@@ -25,7 +25,7 @@ go build -o dss-access-history .
 docker build -t local/dss-access-history:0.1.0-experimental .
 ```
 
-`device-connector.yaml` 为安装草案，HTTP端口9001、健康检查`/health`、connectorKey为`dss-access-history`。镜像未发布，草案不是已签名安装条目；Docker构建和正式Agent安装尚未验证。部署方选择专属持久卷，或在无可写卷的环境显式设置 `DSS_STATE_DIR=:memory:`，并单独注入托管运行身份、MQTT地址及隐私密钥。容器运行用户为UID10001，状态目录应由该用户拥有，权限0700；推荐只读根文件系统和独立可写状态卷。
+`device-connector.yaml` 为安装草案，HTTP端口9001、健康检查`/health`、connectorKey为`dss-access-history`。1.1.0 双架构镜像已发布，固定地址为 `ghcr.io/thingspanel/thingspanel-connector-dss-access-history@sha256:6d427e2319bbdf518496259648e1230fd87c8b70d69b507eff27738ce257df53`。该版本未在资源中心通过审核，未确认适配的厂商构建版本。安装清单为配置示例。部署方选择专属持久卷，或在无可写卷的环境显式设置 `DSS_STATE_DIR=:memory:`，并单独注入托管运行身份、MQTT地址及隐私密钥。容器运行用户为UID10001，状态目录应由该用户拥有，权限0700；推荐只读根文件系统和独立可写状态卷。
 
 | 环境变量 | 用途 |
 |---|---|

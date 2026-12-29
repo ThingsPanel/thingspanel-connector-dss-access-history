@@ -40,6 +40,8 @@
     "licenses/sdk-LICENSE_SCOPE.md",
     "licenses/sync-v0.7.0-LICENSE",
     "licenses/websocket-v1.5.3-LICENSE",
+    "lifecycle.go",
+    "lifecycle_test.go",
     "main.go",
     "memory_test.go"
   ]

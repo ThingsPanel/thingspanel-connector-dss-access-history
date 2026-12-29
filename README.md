@@ -104,6 +104,10 @@ GOMAXPROCS=2 go vet ./...
 
 
 
+## 绑定变更通知
+
+支持 SDK 通知入口 `/api/v1/plugin/notification`、兼容入口 `/api/v1/notify/event` 及断开入口 `/api/v1/device/disconnect`。这些入口仅唤醒托管绑定回读，不以通知正文中的身份或配置建立绑定；不提供旧版设备新增、删除、配置变更路由或下行控制。
+
 ## 许可证
 
 独立新增代码采用[MIT](LICENSE)，未复制厂商SDK、受限文档或社区JS。SDK v1.1.0保留Apache-2.0补授权，Paho v1.5.0保留EPL-2.0 OR BSD-3-Clause，WebSocket v1.5.3及Go扩展包各保留原声明；详见[第三方来源](THIRD_PARTY.md)与`licenses/`。MIT不覆盖或重授权第三方代码、厂商软件、商标或API使用权。
